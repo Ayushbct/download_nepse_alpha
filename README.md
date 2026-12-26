@@ -1,7 +1,13 @@
-# download_nepse_alpha
+npm # download_nepse_alpha
 
 npm install
+
 node broker_nepse_alpha.js
+
+
+wget -O /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt-get update
+sudo apt-get install -y /tmp/chrome.deb
 
 and 
 

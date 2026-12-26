@@ -28,8 +28,8 @@ const CACHE_FILE = 'data-cache.json';
         console.log("📄 Page loaded");
 
         await clickChartIcon(page);
-        await clickPrimePicks(page);
-        await clickBrokerPicks(page);
+        await clickTopStockDropdown(page);
+        
 
         const tableData = await extractTableData(page);
         await updateExcelIfChanged(tableData);
@@ -106,50 +106,97 @@ async function clickChartIcon(page) {
         console.error("❌ Failed to click chart icon", err);
     }
 }
-
-async function clickPrimePicks(page) {
-    const selector = "#app > div.v-application--wrap > div.split.d-flex.with-side-menu > div:nth-child(3) > div > div.side-bar-menu-items > div > div > div > div.mt-2.text-center > button:nth-child(3) > span";
-
+async function clickTopStockDropdown(page) {
     try {
-        await page.waitForSelector(selector, { timeout: 10000 });
-        const span = await page.$(selector);
-        
-        if (span) {
-            await span.evaluate(el => el.scrollIntoView());
-            const button = await span.evaluateHandle(el => el.closest('button'));
-            await button.click();
-            console.log("✅ 'Prime Picks' button clicked");
-            await delay(2000);
-            // Take screenshot
-            // await page.screenshot({path: `screenshots/clickPrimePicks.png`,fullPage: true});
-        }
-    } catch (err) {
-        console.error("❌ Failed to click 'Prime Picks'", err);
-    }
-}
+        // Step 1: Click Top Stocks dropdown
+        const selector = '#app > div.v-application--wrap > div.split.d-flex.with-side-menu > div:nth-child(3) > div > div.side-bar-menu-items > div > div.ts-classic > div > header > button.ts-picker';
 
+        await page.waitForSelector(selector, {
+            visible: true,
+            timeout: 10000
+        });
 
-async function clickBrokerPicks(page) {
-    try {
-        await page.waitForSelector("span", { timeout: 20000 });
-        const spans = await page.$$("span");
-        for (const span of spans) {
-            const text = await span.evaluate(el => el.innerText.trim());
-            if (text === "Broker Picks") {
-                await span.evaluate(el => el.scrollIntoView());
-                await span.click();
-                console.log("✅ 'Broker Picks' span clicked");
-                await delay(2000);
-                // Take screenshot
-                // await page.screenshot({path: `screenshots/clickBrokerPicks.png`,fullPage: true});
-                break;
+        await page.click(selector);
 
+        console.log("✅ Top stocks dropdown clicked");
+
+        await delay(1000);
+
+        // await page.screenshot({path: 'screenshots/clickedTopstocksDropdown.png',fullPage: true});
+
+        // Step 2: Click Prime Picks
+        const items = await page.$$eval(
+            '.v-list-item__title',
+            elements => elements
+                .filter(el => el.offsetParent !== null)
+                .map(el => el.innerText.trim())
+        );
+
+        console.log("Available dropdown items:", items);
+
+        const targetText = "Prime Picks";
+
+        const clicked = await page.evaluate((targetText) => {
+            const elements = [...document.querySelectorAll('.v-list-item__title')];
+
+            const target = elements.find(el =>
+                el.offsetParent !== null &&
+                el.innerText.trim() === targetText
+            );
+
+            if (target) {
+                target.click();
+                return true;
             }
+
+            return false;
+        }, targetText);
+
+        if (!clicked) {
+            throw new Error(`Dropdown item "${targetText}" not found`);
         }
+
+        console.log("✅ Prime Picks clicked");
+
+        await delay(2000);
+
+        // await page.screenshot({path: 'screenshots/clickedPrimePicks.png',fullPage: true});
+
+        // Step 3: Click Broker Picks tab
+        const brokerPicksSelector = '#app > div.v-application--wrap > div.split.d-flex.with-side-menu > div:nth-child(3) > div > div.side-bar-menu-items > div > div.split.ts-split > div.ts-pane.ts-pane--top.split.split-vertical > div > div > div > div.pp-tabbar > div > button:nth-child(10)';
+
+        await page.waitForSelector(brokerPicksSelector, {
+            visible: true,
+            timeout: 10000
+        });
+
+        // Verify tab text before clicking
+        const brokerText = await page.$eval(
+            brokerPicksSelector,
+            el => el.innerText.trim()
+        );
+
+        console.log("Broker tab text:", brokerText);
+
+        if (brokerText.toLowerCase() !== "broker picks") {
+            throw new Error(`Expected "Broker Picks", but found "${brokerText}"`);
+        }
+
+        await page.click(brokerPicksSelector);
+
+        console.log("✅ Broker Picks clicked");
+
+        await delay(2000);
+
+        // Step 4: Take screenshot
+        // await page.screenshot({path: 'screenshots/clickedBrokerPicks.png',fullPage: true});
+
     } catch (err) {
-        console.error("❌ Failed to click 'Broker Picks'", err);
+        console.error("❌ Failed to navigate Top Stocks:", err);
     }
 }
+
+
 
 async function extractTableData(page) {
     const data = [];
